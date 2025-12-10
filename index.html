@@ -4,8 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Pergudangan - Contoh QR Scan</title>
+
+  <!-- FIX WAJIB UNTUK AKSES KAMERA DI GITHUB PAGES -->
+  <meta http-equiv="Permissions-Policy" content="camera=*">
+
   <!-- html5-qrcode CDN -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+
   <style>
     :root{font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;margin:0}
     body{margin:0;background:#f4f6fb;color:#1f2937}
@@ -20,13 +25,11 @@
     th,td{padding:8px;text-align:left;border-bottom:1px solid #eef2ff}
     th{font-size:13px;color:#374151}
     td{font-size:14px}
-    .controls{display:flex;gap:8px;margin-top:12px}
+    .controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
     .btn{padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
     .btn-primary{background:#4f46e5;color:white}
     .btn-muted{background:#eef2ff;color:#374151}
     .log{max-height:120px;overflow:auto;background:#0f172a;color:#e6eef8;padding:8px;border-radius:8px;font-size:12px}
-    .item-card{display:flex;align-items:center;gap:10px}
-    .badge{background:#eef2ff;padding:6px 8px;border-radius:999px;font-weight:600}
     .small{font-size:12px;color:#6b7280}
     .qr-input{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef8}
     @media(max-width:900px){.grid{grid-template-columns:1fr;}}
@@ -36,8 +39,10 @@
   <div class="container">
     <div class="card">
       <h1>Contoh Sistem Pergudangan - QR Scan</h1>
-      <p class="lead">Scan QR code barang untuk menambah / mengurangi stok. Ini contoh single-file HTML (frontend-only) memakai <strong>html5-qrcode</strong>.</p>
+      <p class="lead">Scan QR code barang untuk menambah / mengurangi stok. Sistem ini memakai <strong>html5-qrcode</strong>.</p>
+
       <div class="grid">
+        <!-- SCANNER -->
         <div class="card" style="padding:12px">
           <div id="reader"></div>
 
@@ -48,28 +53,22 @@
             <button id="manualBtn" class="btn btn-primary">Proses</button>
           </div>
 
-          <div style="margin-top:12px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <div class="small">Status: <span id="status">Idle</span></div>
-              <div class="small">Kamera: <select id="cameraSelect"></select></div>
-            </div>
+          <div style="margin-top:12px;display:flex;justify-content:space-between">
+            <div class="small">Status: <span id="status">Idle</span></div>
+            <div class="small">Kamera: <select id="cameraSelect"></select></div>
           </div>
         </div>
 
+        <!-- INVENTORY -->
         <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <div>
-              <strong>Inventory</strong>
-              <div class="small">Database contoh di memori</div>
-            </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+            <div><strong>Inventory</strong><div class="small">Database contoh di memori</div></div>
             <div class="small">Last action: <span id="lastAction">-</span></div>
           </div>
 
           <div class="inventory-list">
             <table id="inventoryTable">
-              <thead>
-                <tr><th>Kode</th><th>Nama</th><th>Stok</th><th>Aksi</th></tr>
-              </thead>
+              <thead><tr><th>Kode</th><th>Nama</th><th>Stok</th><th>Aksi</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -84,7 +83,7 @@
   </div>
 
   <script>
-    // --- Mock database (frontend-only) ---
+    // --- Mock database ---
     const db = {
       'ITEM:1001': { code: 'ITEM:1001', name: 'Karton A4', qty: 120 },
       'ITEM:1002': { code: 'ITEM:1002', name: 'Tinta Printer Black', qty: 25 },
@@ -123,70 +122,70 @@
 
     function log(text){
       const time = new Date().toLocaleTimeString();
-      logEl.innerHTML = `<div>[${time}] ${escapeHtml(text)}</div>` + logEl.innerHTML;
+      logEl.innerHTML = `<div>[${time}] ${text}</div>` + logEl.innerHTML;
     }
-
-    function escapeHtml(s){return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));}
 
     function adjust(code, delta){
-      if(!db[code]){ log(`Barang tidak ditemukan: ${code}`); return; }
-      db[code].qty += delta;
-      if(db[code].qty < 0) db[code].qty = 0;
+      if(!db[code]) return log(`Barang tidak ditemukan: ${code}`);
+      db[code].qty = Math.max(0, db[code].qty + delta);
       renderInventory();
-      log(`Stok ${db[code].name} (${code}) diubah ${delta>0?'+':'‒'}${Math.abs(delta)} → ${db[code].qty}`);
-      lastAction.innerText = `${db[code].name} ${delta>0?'+':'‒'}${Math.abs(delta)}`;
+      lastAction.innerText = `${db[code].name} ${delta>0?'+':'-'}${Math.abs(delta)}`;
+      log(`Stok ${db[code].name} menjadi ${db[code].qty}`);
     }
 
-    // --- QR code processing ---
     function processScannedText(text){
       statusEl.innerText = 'Memproses...';
       const code = text.trim();
+
       if(db[code]){
-        // contoh otomatis menambah 1 saat discan (bisa diubah jadi open modal)
         adjust(code, 1);
         statusEl.innerText = `Ditemukan: ${db[code].name}`;
       } else {
-        // Jika tidak ada, tambahkan sebagai item baru dengan qty=1
         db[code] = { code, name: `Item baru (${code})`, qty: 1 };
         renderInventory();
         log(`Item baru ditambahkan: ${code}`);
-        statusEl.innerText = `Item baru ditambahkan: ${code}`;
+        statusEl.innerText = `Item baru ditambahkan`;
       }
     }
 
-    // --- Camera / scanner setup using html5-qrcode ---
     async function initCameras(){
       try{
         const devices = await Html5Qrcode.getCameras();
         cameraSelect.innerHTML = '';
         devices.forEach(d=>{
-          const opt = document.createElement('option'); opt.value = d.id; opt.text = d.label || d.id; cameraSelect.appendChild(opt);
+          const opt = document.createElement('option');
+          opt.value = d.id;
+          opt.text = d.label || `Kamera ${cameraSelect.length+1}`;
+          cameraSelect.appendChild(opt);
         });
         if(devices.length) currentCameraId = devices[0].id;
       }catch(err){
-        console.warn('Gagal mengambil camera list', err);
+        alert("Tidak dapat mengambil daftar kamera. Pastikan izin kamera diberikan.");
       }
     }
 
     startBtn.addEventListener('click', async ()=>{
       await initCameras();
       const cameraId = cameraSelect.value || currentCameraId;
-      if(!cameraId){ alert('Tidak ada kamera ditemukan. Pastikan izin kamera diberikan.'); return; }
+      if(!cameraId){ return alert("Tidak ada kamera ditemukan."); }
 
       if(html5QrcodeScanner){
-        try{ await html5QrcodeScanner.stop(); }catch(e){}
+        await html5QrcodeScanner.stop();
         html5QrcodeScanner.clear();
-        html5QrcodeScanner = null;
       }
 
       html5QrcodeScanner = new Html5Qrcode('reader');
-      statusEl.innerText = 'Mendeteksi...';
+
       html5QrcodeScanner.start(
         cameraId,
         { fps: 10, qrbox: { width: 250, height: 250 } },
-        qrCodeMessage => { processScannedText(qrCodeMessage); },
-        errorMessage => { /* console.log('scan error', errorMessage) */ }
-      ).catch(err=>{ console.error(err); alert('Gagal memulai scan: '+err);} );
+        msg => processScannedText(msg),
+        err => {}
+      ).then(()=>{
+        statusEl.innerText = "Scanning...";
+      }).catch(err=>{
+        alert("Gagal memulai scan: " + err);
+      });
     });
 
     stopBtn.addEventListener('click', async ()=>{
@@ -194,21 +193,19 @@
         await html5QrcodeScanner.stop();
         html5QrcodeScanner.clear();
         html5QrcodeScanner = null;
-        statusEl.innerText = 'Stopped';
+        statusEl.innerText = "Stopped";
       }
     });
 
-    cameraSelect.addEventListener('change', ()=>{ currentCameraId = cameraSelect.value; });
-
     manualBtn.addEventListener('click', ()=>{
-      const v = manualInput.value.trim(); if(!v) return; processScannedText(v); manualInput.value = '';
+      const v = manualInput.value.trim();
+      if(v) processScannedText(v);
+      manualInput.value = '';
     });
 
-    // initial render
     renderInventory();
     initCameras();
 
-    // expose adjust to window for inline onclick usage in table
     window.adjust = adjust;
   </script>
 </body>
